@@ -1,0 +1,16 @@
+.streamlit/secrets.toml
+.env
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.axis_state/
+.axis_web_cache/
+.axis_web_projects/
+apps.json
+*.db
+*.sqlite3
+.DS_Store
+build/
+dist/
