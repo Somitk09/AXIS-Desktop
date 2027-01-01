@@ -1,10 +1,10 @@
 # AXIS
 
-Streamlit entry point: `app.py`.
+AXIS is a project workspace with a command console, system overview, project activity, plotter, and file sandbox. The Streamlit interface is the deployment entry point; the native PySide desktop app remains available locally.
 
-The app does not require API keys or Streamlit secrets. Each browser session gets a separate temporary AXIS workspace. Hosted sessions cannot control the server's desktop, inspect its home folder, or fetch arbitrary URLs. Topic research saves search snippets without opening result pages. Browser voice input requires microphone permission and sends audio to Google's speech recognition service; speech output uses the browser's installed voices.
+## Streamlit app
 
-## Run locally
+Entry point: `app.py`.
 
 ```sh
 python3 -m venv .venv
@@ -13,8 +13,15 @@ python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Open the local URL shown by Streamlit. To run the native desktop app instead, install `requirements-desktop.txt` and start it with `python axis_gui.py`.
+The browser app keeps each visitor's projects and memory in an isolated server-side session workspace. Desktop controls and arbitrary URL fetching are disabled in the hosted version. Voice input needs microphone permission and uses Google's speech recognition endpoint. Voice output uses the browser's installed speech voices.
 
-## Deploy
+## Native desktop app
 
-Push the project to a GitHub repository, then create an app in Streamlit Community Cloud using the repository, branch, and `app.py` as the entry point. No secrets need to be added. Community Cloud hosts the app remotely; it cannot operate a visitor's local computer.
+```sh
+python -m pip install -r requirements-desktop.txt
+python axis_gui.py
+```
+
+## Streamlit Community Cloud
+
+Push this folder to a GitHub repository, then create an app at [share.streamlit.io](https://share.streamlit.io) with `app.py` as the entry point. No API keys or Streamlit secrets are required.
