@@ -10,7 +10,7 @@ from datetime import datetime
 
 from nlu import text
 
-DEFAULT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "nlu.db")
+DEFAULT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".axis_state", "nlu.sqlite3")
 MAX_PHRASE = 200
 
 

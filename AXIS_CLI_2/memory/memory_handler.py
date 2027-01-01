@@ -3,7 +3,7 @@ from core import commands
 
 class AXISMemory:
     def __init__(self, db_path=None):
-        db_path = db_path or os.environ.get("AXIS_MEMORY_DB") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "axis.db")
+        db_path = db_path or os.environ.get("AXIS_MEMORY_DB") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".axis_state", "memory.sqlite3")
         os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
         self.conn = sqlite3.connect(db_path)
         self.cursor = self.conn.cursor()
