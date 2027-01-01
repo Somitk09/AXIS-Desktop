@@ -1,0 +1,13 @@
+Name: (Multitool, Smart Lamp, Maker Coin)
+
+Project Number: (1, 2, 3,... 10, 11, 12)
+
+Index: (MK I, MK II, MK III)
+
+Time Worked On: X Hours
+
+Components List: (servo motor, ESP32, mechanical switch)
+
+File naming:
+    'name-number-index.xyz'
+    ex. axis-01-MKI.py, multitool-02-MKII.obj

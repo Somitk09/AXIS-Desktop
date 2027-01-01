@@ -1,0 +1,9 @@
+streamlit
+numpy
+matplotlib
+sympy
+reportlab
+python-docx
+psutil
+ddgs
+SpeechRecognition
