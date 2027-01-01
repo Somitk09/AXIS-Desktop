@@ -20,6 +20,14 @@ def projects_root():
 
 def display_path(path):
     """Show paths with ~ for the home directory."""
+    path = Path(path)
+    if os.environ.get("AXIS_WEB_MODE"):
+        root = projects_root()
+        try:
+            relative = path.resolve().relative_to(root.resolve())
+            return f"Your AXIS workspace/{relative.as_posix()}"
+        except ValueError:
+            return "Your AXIS workspace"
     path = str(path)
     home = str(Path.home())
     return "~" + path[len(home):] if path.startswith(home) else path

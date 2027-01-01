@@ -27,7 +27,7 @@ from memory.memory_handler import AXISMemory
 from nlu import engine as nlu_engine
 from nlu import handler as nlu_handler
 
-st.set_page_config(page_title="AXIS", page_icon="A", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="AXIS", page_icon="A", layout="wide", initial_sidebar_state="collapsed")
 
 STYLE = """
 <style>
@@ -58,6 +58,9 @@ div.stButton > button { border-radius:6px; }
 div.stButton > button[kind="primary"] { background:#5795ff;border-color:#5795ff;color:#101114; }
 pre { border:1px solid #2c2e32!important; }
 hr { border-color:#292b2e!important; }
+div[role="radiogroup"] { gap:.4rem; }
+div[role="radiogroup"] label { border:1px solid #292b2e; background:#17181a; border-radius:999px; padding:5px 13px; }
+div[role="radiogroup"] label:has(input:checked) { border-color:#5795ff; color:#5795ff; }
 [data-testid="stChatMessage"] { background:#17181a;border:1px solid #292b2e;border-radius:8px; }
 .axis-topbrand {display:flex;align-items:center;gap:12px;height:40px;font-size:1rem;letter-spacing:.12em}
 .axis-led {width:9px;height:9px;border-radius:50%;background:#e7e8ea;display:inline-block}
@@ -136,6 +139,7 @@ def runtime_scope(workspace):
         "AXIS_GRAPH_DIR": str(workspace / "graphs"),
         "AXIS_LOG_DIR": str(workspace / "logs"),
         "AXIS_NO_OPEN": "1",
+        "AXIS_WEB_MODE": "1",
         "MPLCONFIGDIR": str(workspace / "cache" / "matplotlib"),
         "XDG_CACHE_HOME": str(workspace / "cache"),
     }
@@ -319,8 +323,18 @@ except Exception:
 
 now = datetime.now()
 samples = st.session_state.setdefault("axis_system_samples", [])
-if not samples or (now - datetime.fromisoformat(samples[-1]["time"])).total_seconds() > 5:
-    samples.append({"time": now.strftime("%H:%M:%S"), "CPU": cpu, "MEM": memory})
+last_sample_time = None
+if samples:
+    last = samples[-1]
+    try:
+        last_sample_time = float(last["timestamp"])
+    except (KeyError, TypeError, ValueError):
+        try:
+            last_sample_time = datetime.fromisoformat(last["time"]).timestamp()
+        except (KeyError, TypeError, ValueError):
+            samples.clear()
+if last_sample_time is None or now.timestamp() - last_sample_time > 5:
+    samples.append({"timestamp": now.timestamp(), "time": now.isoformat(timespec="seconds"), "CPU": cpu, "MEM": memory})
     del samples[:-48]
 
 active = next((item for item in snapshot["projects"] if item["slug"] == snapshot["current"]), None)
@@ -339,7 +353,7 @@ with st.container(border=True):
     with command_row[1]:
         with st.form("axis-command", clear_on_submit=True):
             command = st.text_input("Ask AXIS", value=st.session_state.pop("axis_prefill", ""), placeholder='Ask AXIS anything…   try: “make me a pdf”   ·   “graph sin(x)”   ·   “research mqtt”', label_visibility="collapsed")
-            submit_command = st.form_submit_button("Run", type="primary", use_container_width=True)
+            submit_command = st.form_submit_button("Run", type="primary", width='stretch')
     with command_row[2]:
         audio = st.audio_input("Talk", sample_rate=16000, label_visibility="collapsed")
         if audio:
@@ -350,105 +364,241 @@ with st.container(border=True):
                 st.error(f"Voice input unavailable: {exc}")
     with command_row[3]:
         latest = st.session_state.get("axis_last_answer", history[-1]["text"] if history else "")
-        if st.button("Speak", key="axis-speak", use_container_width=True, disabled=not latest):
+        if st.button("Speak", key="axis-speak", width='stretch', disabled=not latest):
             speak(latest)
 if submit_command and command.strip():
     issue(command.strip(), workspace)
 
-system, core, understanding, projects_col = st.columns([1.6, 1.32, 1.0, 1.58], gap="small")
-with system:
-    with st.container(border=True):
-        st.markdown('<div class="axis-panel-title">SYSTEM <span>01</span></div>', unsafe_allow_html=True)
-        st.markdown('<div class="axis-gauges">' + gauge_svg("CPU", cpu) + gauge_svg("MEM", memory) + gauge_svg("DISK", disk) + '</div>', unsafe_allow_html=True)
-        st.markdown('<div class="axis-legend"><b>● CPU</b><span>● MEM</span></div>', unsafe_allow_html=True)
-        st.line_chart({"CPU": [item["CPU"] for item in samples], "MEM": [item["MEM"] for item in samples]}, height=125, use_container_width=True)
-        net_labels = st.columns(2)
-        net_labels[0].caption(f"↑ {upload:,} B/s")
-        net_labels[1].caption(f"↓ {download:,} B/s")
-        if battery is not None:
-            st.caption(f"⚡ {battery.percent:.0f}%" + (" · charging" if battery.power_plugged else ""))
+page = st.radio(
+    "AXIS views",
+    ["Dashboard", "Tasks", "Projects", "Lab", "System"],
+    horizontal=True,
+    label_visibility="collapsed",
+    key="axis_page",
+)
 
-with core:
-    with st.container(border=True):
-        st.markdown('<div class="axis-panel-title">AXIS CORE</div>', unsafe_allow_html=True)
-        st.markdown(orb_svg(), unsafe_allow_html=True)
-        st.markdown('<div class="axis-core-label">STANDING BY</div>', unsafe_allow_html=True)
+if page == "Dashboard":
+    system, core, understanding, projects_col = st.columns([1.6, 1.32, 1.0, 1.58], gap="small")
+    with system:
+        with st.container(border=True):
+            st.markdown('<div class="axis-panel-title">SYSTEM <span>01</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="axis-gauges">' + gauge_svg("CPU", cpu) + gauge_svg("MEM", memory) + gauge_svg("DISK", disk) + '</div>', unsafe_allow_html=True)
+            st.markdown('<div class="axis-legend"><b>● CPU</b><span>● MEM</span></div>', unsafe_allow_html=True)
+            st.line_chart({"CPU": [item["CPU"] for item in samples], "MEM": [item["MEM"] for item in samples]}, height=125, width='stretch')
+            net_labels = st.columns(2)
+            net_labels[0].caption(f"↑ {upload:,} B/s")
+            net_labels[1].caption(f"↓ {download:,} B/s")
+            if battery is not None:
+                st.caption(f"⚡ {battery.percent:.0f}%" + (" · charging" if battery.power_plugged else ""))
 
-with understanding:
-    with st.container(border=True):
-        st.markdown('<div class="axis-panel-title">UNDERSTANDING <span>05</span></div>', unsafe_allow_html=True)
-        if last_interpretation:
-            confidence = last_interpretation.get("confidence", 0)
-            decision = last_interpretation.get("decision", "waiting").upper()
-            phrase = html.escape(last_interpretation.get("phrase", ""))
-            intent_command = html.escape(last_interpretation.get("command") or "needs a detail")
-            st.markdown(f'<div class="axis-understanding"><div class="axis-gauge-small">{confidence:.0%}</div><b>{html.escape(decision)}</b><p>{phrase}</p><code>{intent_command}</code></div>', unsafe_allow_html=True)
-        else:
-            st.markdown('<div class="axis-understanding"><div class="axis-nlu-gauge"><span>ASK</span><b>—</b><span>AUTO</span></div><strong>WAITING</strong><p>Say it your way. When I\'m unsure I\'ll ask, and learn from your answer.</p></div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="axis-learned">{learned_count} phrasings learned</div>', unsafe_allow_html=True)
+    with core:
+        with st.container(border=True):
+            st.markdown('<div class="axis-panel-title">AXIS CORE</div>', unsafe_allow_html=True)
+            st.markdown(orb_svg(), unsafe_allow_html=True)
+            st.markdown('<div class="axis-core-label">STANDING BY</div>', unsafe_allow_html=True)
 
-with projects_col:
-    with st.container(border=True):
-        st.markdown(f'<div class="axis-panel-title">PROJECTS <span>{len(snapshot["projects"]):02d}</span></div>', unsafe_allow_html=True)
-        if active:
-            st.markdown(f'<div class="axis-active-project"><i></i><b>{html.escape(active["name"])}</b><span>{active["hours"]:g}h</span></div>', unsafe_allow_html=True)
-            stats = st.columns(3)
-            hours_value = f"{active['hours']:g}"
-            stats[0].metric("HOURS", hours_value)
-            stats[1].metric("FILES", snapshot["file_count"])
-            stats[2].metric("PARTS", active["components"])
-            st.caption(f'{active["name"]} · {active["mk"]}')
-        elif snapshot["projects"]:
-            st.dataframe([{"Project": item["name"], "Parts": item["components"], "Hours": item["hours"]} for item in snapshot["projects"]], hide_index=True, use_container_width=True, height=135)
-        else:
-            st.caption("No projects yet. Try `project create Gimbal`.")
-        total_hours = sum(item["hours"] for item in snapshot["projects"])
-        st.markdown(f'<div class="axis-activity-heading"><span>ACTIVITY · 12 WEEKS</span><b>Σ {total_hours:g} h · {len(snapshot["projects"])} projects</b></div>', unsafe_allow_html=True)
-        st.markdown(heatmap_html(snapshot.get("heatmap", {})), unsafe_allow_html=True)
+    with understanding:
+        with st.container(border=True):
+            st.markdown('<div class="axis-panel-title">UNDERSTANDING <span>05</span></div>', unsafe_allow_html=True)
+            if last_interpretation:
+                confidence = last_interpretation.get("confidence", 0)
+                decision = last_interpretation.get("decision", "waiting").upper()
+                phrase = html.escape(last_interpretation.get("phrase", ""))
+                intent_command = html.escape(last_interpretation.get("command") or "needs a detail")
+                st.markdown(f'<div class="axis-understanding"><div class="axis-gauge-small">{confidence:.0%}</div><b>{html.escape(decision)}</b><p>{phrase}</p><code>{intent_command}</code></div>', unsafe_allow_html=True)
+            else:
+                st.markdown('<div class="axis-understanding"><div class="axis-nlu-gauge"><span>ASK</span><b>—</b><span>AUTO</span></div><strong>WAITING</strong><p>Say it your way. When I\'m unsure I\'ll ask, and learn from your answer.</p></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="axis-learned">{learned_count} phrasings learned</div>', unsafe_allow_html=True)
 
-function_lab, console_col, sandbox_col = st.columns([1.6, 2.3, 1.58], gap="small")
-with function_lab:
-    with st.container(border=True):
-        st.markdown('<div class="axis-panel-title">FUNCTION LAB <span>02</span></div>', unsafe_allow_html=True)
-        preview = st.session_state.get("axis_plot_preview", "")
-        if preview and Path(preview).is_file():
-            st.image(preview, use_container_width=True)
-        else:
-            points = [(-10 + 20 * index / 80) for index in range(81)]
-            st.line_chart({"sin(x)": [math.sin(value) for value in points], "x²/10 − 2": [value * value / 10 - 2 for value in points]}, height=310, use_container_width=True)
-        with st.form("axis-plot"):
-            expression = st.text_input("f(x)", value="sin(x), x^2/10 - 2", label_visibility="collapsed")
-            bounds = st.columns(2)
-            lower = bounds[0].number_input("From", value=-10.0)
-            upper = bounds[1].number_input("To", value=10.0)
-            plot_function = st.form_submit_button("Plot function", use_container_width=True)
-        if plot_function:
-            issue(f"graph {expression} from {lower} to {upper}", workspace)
+    with projects_col:
+        with st.container(border=True):
+            st.markdown(f'<div class="axis-panel-title">PROJECTS <span>{len(snapshot["projects"]):02d}</span></div>', unsafe_allow_html=True)
+            if active:
+                st.markdown(f'<div class="axis-active-project"><i></i><b>{html.escape(active["name"])}</b><span>{active["hours"]:g}h</span></div>', unsafe_allow_html=True)
+                stats = st.columns(3)
+                hours_value = f"{active['hours']:g}"
+                stats[0].metric("HOURS", hours_value)
+                stats[1].metric("FILES", snapshot["file_count"])
+                stats[2].metric("PARTS", active["components"])
+                st.caption(f'{active["name"]} · {active["mk"]}')
+            elif snapshot["projects"]:
+                st.dataframe([{"Project": item["name"], "Parts": item["components"], "Hours": item["hours"]} for item in snapshot["projects"]], hide_index=True, width='stretch', height=135)
+            else:
+                st.caption("No projects yet. Try `project create Gimbal`.")
+            total_hours = sum(item["hours"] for item in snapshot["projects"])
+            st.markdown(f'<div class="axis-activity-heading"><span>ACTIVITY · 12 WEEKS</span><b>Σ {total_hours:g} h · {len(snapshot["projects"])} projects</b></div>', unsafe_allow_html=True)
+            st.markdown(heatmap_html(snapshot.get("heatmap", {})), unsafe_allow_html=True)
 
-with console_col:
-    with st.container(border=True):
-        st.markdown('<div class="axis-panel-title">CONSOLE <span>06</span></div>', unsafe_allow_html=True)
-        if history:
-            with st.container(height=440, border=False):
-                for item in history[-12:]:
-                    with st.chat_message(item["role"]):
-                        st.markdown(item["text"])
-        else:
-            commands = ["project", "new", "create", "make", "find", "nlu", "calc", "solve", "diff", "integrate", "simplify", "graph", "plot", "bar", "search", "summarize", "research", "remember", "weather"]
-            st.markdown('<div class="axis-command-list">' + ''.join(f'<span>– {name}</span>' for name in commands) + '</div>', unsafe_allow_html=True)
+    function_lab, console_col, sandbox_col = st.columns([1.6, 2.3, 1.58], gap="small")
+    with function_lab:
+        with st.container(border=True):
+            st.markdown('<div class="axis-panel-title">FUNCTION LAB <span>02</span></div>', unsafe_allow_html=True)
+            preview = st.session_state.get("axis_plot_preview", "")
+            if preview and Path(preview).is_file():
+                st.image(preview, width='stretch')
+            else:
+                points = [(-10 + 20 * index / 80) for index in range(81)]
+                st.line_chart({"sin(x)": [math.sin(value) for value in points], "x²/10 − 2": [value * value / 10 - 2 for value in points]}, height=310, width='stretch')
+            with st.form("axis-plot"):
+                expression = st.text_input("f(x)", value="sin(x), x^2/10 - 2", label_visibility="collapsed")
+                bounds = st.columns(2)
+                lower = bounds[0].number_input("From", value=-10.0)
+                upper = bounds[1].number_input("To", value=10.0)
+                plot_function = st.form_submit_button("Plot function", width='stretch')
+            if plot_function:
+                issue(f"graph {expression} from {lower} to {upper}", workspace)
 
-with sandbox_col:
-    with st.container(border=True):
-        st.markdown('<div class="axis-panel-title">SANDBOX <span>04</span></div>', unsafe_allow_html=True)
-        st.markdown('<div class="axis-physics">y(t) = y₀ + v·t + ½ g t²<br>g = 1500 px/s²</div>', unsafe_allow_html=True)
-        files = snapshot["files"]
-        if files:
-            for path in files[:8]:
-                file_path = Path(path)
-                if file_path.is_file():
-                    st.download_button(file_path.name, file_path.read_bytes(), file_name=file_path.name, key=f"download-{file_path}", use_container_width=True)
-        else:
-            st.markdown('<div class="axis-sandbox-empty"><b>No files in this project yet.</b><span>new py · new pdf · new md</span></div>', unsafe_allow_html=True)
-        st.markdown('<div class="axis-bin">BIN</div>', unsafe_allow_html=True)
+    with console_col:
+        with st.container(border=True):
+            st.markdown('<div class="axis-panel-title">CONSOLE <span>06</span></div>', unsafe_allow_html=True)
+            if history:
+                with st.container(height=440, border=False):
+                    for item in history[-12:]:
+                        with st.chat_message(item["role"]):
+                            st.markdown(item["text"])
+            else:
+                commands = ["project", "new", "create", "make", "find", "nlu", "calc", "solve", "diff", "integrate", "simplify", "graph", "plot", "bar", "search", "summarize", "research", "remember", "weather"]
+                st.markdown('<div class="axis-command-list">' + ''.join(f'<span>– {name}</span>' for name in commands) + '</div>', unsafe_allow_html=True)
+
+    with sandbox_col:
+        with st.container(border=True):
+            st.markdown('<div class="axis-panel-title">SANDBOX <span>04</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="axis-physics">y(t) = y₀ + v·t + ½ g t²<br>g = 1500 px/s²</div>', unsafe_allow_html=True)
+            files = snapshot["files"]
+            if files:
+                for path in files[:8]:
+                    file_path = Path(path)
+                    if file_path.is_file():
+                        st.download_button(file_path.name, file_path.read_bytes(), file_name=file_path.name, key=f"download-{file_path}", width='stretch')
+            else:
+                st.markdown('<div class="axis-sandbox-empty"><b>No files in this project yet.</b><span>new py · new pdf · new md</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="axis-bin">BIN</div>', unsafe_allow_html=True)
+
+elif page == "Tasks":
+    st.title("Tasks")
+    counts = snapshot["todos"]["counts"]
+    st.caption(f"{counts['open']} open · {counts['overdue']} overdue · {counts['done_today']} completed today")
+    with st.form("add-task", clear_on_submit=True):
+        new_task = st.text_input("Add a task", placeholder="Order servos due Friday !high")
+        add_task = st.form_submit_button("Add task", type="primary")
+    if add_task and new_task.strip():
+        issue(f"todo {new_task.strip()}", workspace)
+    mode = st.radio("Show", ["Open", "Completed"], horizontal=True)
+    task_items = snapshot["todos"]["open"] if mode == "Open" else snapshot["todos"]["done"]
+    if task_items:
+        with st.container(border=True):
+            for task in task_items:
+                cols = st.columns([0.5, 6, 2, 1])
+                checked = cols[0].checkbox("Done", value=task["done"], key=f"task-{task['id']}", label_visibility="collapsed")
+                cols[1].write(task["text"])
+                cols[2].caption(" · ".join(value for value in (task["project"] or "Inbox", task["due_label"]) if value))
+                if checked != task["done"]:
+                    issue(f"todo {'done' if checked else 'undone'} {task['id']}", workspace)
+                if cols[3].button("Remove", key=f"remove-task-{task['id']}"):
+                    issue(f"todo rm {task['id']}", workspace)
+    else:
+        st.info("Nothing here yet. Add a task above or use todo <task> due Friday in the command bar.")
+    with st.expander("Recent conversation"):
+        for item in history[-6:]:
+            with st.chat_message(item["role"]):
+                st.markdown(item["text"])
+
+elif page == "Projects":
+    st.title("Projects")
+    left, right = st.columns([1, 2.2])
+    with left:
+        with st.container(border=True):
+            st.markdown('<div class="axis-panel-title">PROJECT LIST</div>', unsafe_allow_html=True)
+            for project in snapshot["projects"]:
+                if st.button(f"{project['name']} · {project['mk']} · {project['hours']:g}h", key=f"open-{project['slug']}", width="stretch"):
+                    issue(f"project open {project['number']}", workspace)
+            if not snapshot["projects"]:
+                st.caption("No projects yet.")
+            with st.form("create-project", clear_on_submit=True):
+                name = st.text_input("New project", placeholder="Project name")
+                create = st.form_submit_button("＋ New project")
+            if create and name.strip():
+                issue(f"project create {name.strip()}", workspace)
+    with right:
+        with st.container(border=True):
+            if active:
+                st.subheader(active["name"])
+                st.caption(active["description"] or f"{active['mk']} · started {active['created']}")
+                stats = st.columns(3)
+                stats[0].metric("Hours", f"{active['hours']:g}")
+                stats[1].metric("Files", snapshot["file_count"])
+                stats[2].metric("Parts", active["components"])
+                if active["component_names"]:
+                    st.markdown("".join(f'<span class="axis-chip">{html.escape(item)}</span>' for item in active["component_names"]), unsafe_allow_html=True)
+                st.markdown('<div class="axis-activity-heading"><span>ACTIVITY · 12 WEEKS</span></div>', unsafe_allow_html=True)
+                st.markdown(heatmap_html(snapshot["heatmap"]), unsafe_allow_html=True)
+                st.markdown("#### Files")
+                if snapshot["files"]:
+                    for file_path in snapshot["files"]:
+                        file_path = Path(file_path)
+                        if file_path.is_file():
+                            st.download_button(file_path.name, file_path.read_bytes(), file_name=file_path.name, key=f"project-file-{file_path}", width="stretch")
+                else:
+                    st.caption("Create files with new py, new pdf, or new md.")
+            else:
+                st.caption("Create a project to see its details, activity, and files here.")
+    if snapshot["recent"]:
+        st.markdown("#### Recent activity")
+        for stamp, project_name, hours, note in snapshot["recent"]:
+            st.caption(f"{stamp} · {project_name} · {note}" + (f" · {hours:g}h" if hours else ""))
+
+elif page == "Lab":
+    st.title("Lab")
+    st.caption("Plot functions, calculate expressions, and use AXIS algebra tools.")
+    lab, calculator = st.columns([1.5, 1])
+    with lab:
+        with st.container(border=True):
+            st.markdown('<div class="axis-panel-title">FUNCTION PLOTTER</div>', unsafe_allow_html=True)
+            preview = st.session_state.get("axis_plot_preview", "")
+            if preview and Path(preview).is_file():
+                st.image(preview, width="stretch")
+            else:
+                points = [-10 + index / 4 for index in range(81)]
+                st.line_chart({"sin(x)": [math.sin(value) for value in points], "x²/10 − 2": [value * value / 10 - 2 for value in points]}, height=340, width="stretch")
+            with st.form("lab-plot"):
+                expression = st.text_input("Functions", value="sin(x), x^2/10 - 2")
+                limits = st.columns(2)
+                lower = limits[0].number_input("From", value=-10.0)
+                upper = limits[1].number_input("To", value=10.0)
+                plot_now = st.form_submit_button("Plot function", type="primary", width="stretch")
+            if plot_now:
+                issue(f"graph {expression} from {lower} to {upper}", workspace)
+    with calculator:
+        with st.container(border=True):
+            st.markdown('<div class="axis-panel-title">CALCULATOR</div>', unsafe_allow_html=True)
+            with st.form("calculate"):
+                expression = st.text_input("Expression", placeholder="e.g. 12 times 8")
+                calculate = st.form_submit_button("Calculate")
+            if calculate and expression.strip():
+                issue(f"calc {expression.strip()}", workspace)
+            st.markdown('<div class="axis-panel-title">ALGEBRA</div>', unsafe_allow_html=True)
+            for label, command_text in (("Solve equation", "solve "), ("Differentiate", "diff "), ("Integrate", "integrate "), ("Simplify", "simplify ")):
+                if st.button(label, key=f"lab-{label}", width="stretch"):
+                    st.session_state.axis_prefill = command_text
+                    st.rerun()
+        with st.expander("Recent lab commands", expanded=True):
+            for item in history[-6:]:
+                with st.chat_message(item["role"]):
+                    st.markdown(item["text"])
+
+else:
+    st.title("System")
+    st.caption("Live metrics from the Streamlit host. Browser permissions do not expose visitor device sensors.")
+    metrics = st.columns(3)
+    metrics[0].metric("Processor", f"{cpu:.0f}%")
+    metrics[1].metric("Memory", f"{memory:.0f}%")
+    metrics[2].metric("Disk", f"{disk:.0f}%")
+    st.progress(min(max(disk / 100, 0), 1))
+    st.line_chart({"CPU": [item["CPU"] for item in samples], "Memory": [item["MEM"] for item in samples]}, height=320, width="stretch")
+    details = [f"↑ {upload / 1024:.1f} KB/s", f"↓ {download / 1024:.1f} KB/s"]
+    if battery is not None:
+        details.append(f"Battery {battery.percent:.0f}%" + (" · charging" if battery.power_plugged else ""))
+    st.caption(" · ".join(details))
+    st.caption(f"NLU: {learned_count} learned phrasings")
 
 st.caption("Hosted sessions are isolated. Browser AXIS can manage its session workspace; operating system controls are unavailable.")

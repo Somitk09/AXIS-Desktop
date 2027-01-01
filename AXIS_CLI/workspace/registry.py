@@ -7,7 +7,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from workspace import config, naming
+from workspace import config, naming, todos
 from workspace.config import WorkspaceError
 
 SUBFOLDERS = ("src", "docs", "media")
@@ -89,6 +89,7 @@ class Registry:
         );
         CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
         """)
+        self.conn.executescript(todos.SCHEMA)  # existing databases gain the table automatically
         self.conn.commit()
 
     # ---------------------------------------------------------------- meta
@@ -143,6 +144,10 @@ class Registry:
 
     def get_by_slug(self, slug):
         row = self.conn.execute("SELECT * FROM projects WHERE slug = ?", (slug,)).fetchone()
+        return self._row(row) if row else None
+
+    def get_by_id(self, project_id):
+        row = self.conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
         return self._row(row) if row else None
 
     def list_projects(self):

@@ -6,6 +6,7 @@ from core.executor import *
 from internet import handler as web_handler
 from mathtools import handler as math_handler
 from workspace import handler as workspace_handler
+from workspace import todo_handler
 from nlu import handler as nlu_handler
 
 commandsList = {}
@@ -27,7 +28,7 @@ def repeat_message(user_input):
 
 
 def greet_user(user_input):
-    return("Welcome Mr. Kumar. What can I do for you?")
+    return "Hello. What can I do for you?"
 
 
 def time(user_input):
@@ -86,6 +87,10 @@ commandsList = {
     "create": workspace_handler.handle_new,
     "make": workspace_handler.handle_new,
     "locate": workspace_handler.handle_find,
+    "todo": todo_handler.handle_todo,
+    "todos": todo_handler.handle_todo,
+    "task": todo_handler.handle_todo,
+    "tasks": todo_handler.handle_todo,
     # natural language
     "nlu": nlu_handler.handle_nlu,
 }
