@@ -96,6 +96,7 @@ def runtime_scope(path):
         "AXIS_GRAPH_DIR": str(path / "graphs"),
         "AXIS_LOG_DIR": str(path / "logs"),
         "AXIS_NO_OPEN": "1",
+        "AXIS_WEB_MODE": "1",
         "MPLCONFIGDIR": str(path / "cache" / "matplotlib"),
         "XDG_CACHE_HOME": str(path / "cache"),
     }

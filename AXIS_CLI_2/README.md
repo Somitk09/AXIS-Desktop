@@ -1,6 +1,6 @@
-# AXIS
+# AXIS browser demo
 
-The Streamlit entry point is `app.py`. It carries the new AXIS Home, Tasks, Projects, Lab, and System views into the browser, with the shared command engine, session tasks/projects, plotting, file creation and downloads, and speech controls.
+The Streamlit entry point is `app.py`. It brings the AXIS Home, Tasks, Projects, Lab, and System views into the browser with the shared command engine, graphing and algebra tools, session-isolated projects and files, and browser speech controls. Each visitor gets a separate temporary workspace on the app host.
 
 ## Run locally
 
@@ -11,17 +11,14 @@ python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-## Run the desktop app
+## Publish a public link with Streamlit Community Cloud
 
-```sh
-python -m pip install -r requirements-desktop.txt
-python axis_gui.py
-```
+Community Cloud builds apps from a GitHub repository. Add this project to a repository, then in [Streamlit Community Cloud](https://share.streamlit.io/) choose **Create app**, select the repository and branch, and set the main file to `app.py`. Community Cloud supplies the public app link after deployment. No API keys or Streamlit secrets are required.
 
-## Streamlit Community Cloud
+The project is ready for that deployment, but it is not online until its files are uploaded to a GitHub repository and Community Cloud deploys them. Visitors open the resulting link in a browser and do not need to download AXIS. The first visit can take a short moment while the hosted app starts.
 
-Community Cloud deploys a project from a GitHub repository. Set `app.py` as the entry point. This project does not require API keys or Streamlit secrets. Streamlit Cloud serves the page in the browser, so visitors do not install AXIS; the first visit may take a short moment while the hosted app starts.
+## Hosted behavior
 
-Browser sessions have separate project, task, memory, research, and graph storage under `.axis_state/sessions/`. The System view reports host metrics on Streamlit Cloud. Browser apps cannot inspect or control a visitor's computer, so native desktop actions such as opening local apps and controlling volume stay in the desktop app.
+Project, task, memory, research, and graph data are stored in the visitor's session workspace on the app host. Browser sessions are isolated. The System view reports host metrics; a browser app cannot inspect or control a visitor's computer. Desktop-only controls such as opening local apps and changing system volume are unavailable on the hosted demo.
 
-Speech input requires browser microphone access and uses Google's speech recognition service. Speech output uses the browser's available voices.
+Speech input uses browser microphone access and Google's speech recognition service. Speech output uses the browser's available voices.
