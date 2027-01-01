@@ -29,8 +29,7 @@ def repeat_message(user_input):
 
 
 def greet_user(user_input):
-    name = os.environ.get("AXIS_USER_NAME", "Somit")
-    return f"Hello, {name}. What can I do for you?"
+    return "Hello. What can I do for you?"
 
 
 def time(user_input):
